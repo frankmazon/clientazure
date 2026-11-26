@@ -53,6 +53,7 @@ type UploadClientResponse = {
     created: boolean;
   } | null;
   referrerNotification?: GhlOperationResult;
+  accountantNotification?: GhlOperationResult;
   coBorrowerNotifications?: GhlOperationResult[];
 };
 
@@ -175,8 +176,10 @@ const classificationOptions = ["Residential", "Commercial"];
 const borrowerOptions = ["Individual", "Company"];
 const directClientBorrowerOptions = ["Business", "Personal"];
 const referralBorrowerOptions = ["Business", "Personal", "Do not know"];
+const LIQUIDATOR_PROFESSION = "Liquidator/ Insolvency Practitioner";
+
 const referrerProfessionOptions = [
-  "Liquidator/ Insolvency Practitioner",
+  LIQUIDATOR_PROFESSION,
   "Accountant",
   "Lawyer/ Solicitor",
   "Financial Planner",
@@ -291,6 +294,10 @@ const initialFormData = {
   referrerPhone: "",
   referrerEmail: "",
   referrerProfession: "",
+  accountantName: "",
+  accountantEmail: "",
+  accountantPhoneCountryCode: "AU:+61",
+  accountantPhone: "",
   uniqueReferrerCode: "",
 
   hasProperty: "",
@@ -436,6 +443,9 @@ export default function HomePage() {
 
   const detailLabel = isBrokerSource(formData.source) ? "Broker" : "Referral";
   const isReferral = isReferralSource(formData.source);
+  const requiresAccountant =
+    isReferral &&
+    /^liquidator\s*\/\s*insolvency practitioner$/i.test(formData.referrerProfession.trim());
   const isDirectClient = isDirectClientSource(formData.source);
   const usesSimplifiedIntake = isReferral || isDirectClient;
   const fullPhone = formatPhoneNumber(
@@ -558,7 +568,7 @@ export default function HomePage() {
   ) => {
     const { name, value } = event.target;
     const cleanValue =
-      name === "phone" || name === "referrerPhone"
+      name === "phone" || name === "referrerPhone" || name === "accountantPhone"
         ? value.replace(/\D/g, "")
         : name === "loanAmount" || name === "securityValue"
           ? value.replace(/[$,\s]/g, "")
@@ -1015,6 +1025,15 @@ export default function HomePage() {
       ["referrerEmail", "ReferrerEmail", "referrer_email"],
       formData.referrerEmail,
     );
+    if (requiresAccountant && !existingUniqueId) {
+      azureFormData.append("accountantName", formData.accountantName.trim());
+      azureFormData.append("accountantEmail", formData.accountantEmail.trim());
+      azureFormData.append("accountantPhone", formatPhoneNumber(
+        formData.accountantPhoneCountryCode,
+        formData.accountantPhone,
+      ));
+    }
+
     const referralFields: Array<[string[], string]> = [
       [["referrerProfession", "ReferrerProfession", "referrer_profession"], formData.referrerProfession],
       [["uniqueReferrerCode", "UniqueReferrerCode", "unique_referrer_code"], formData.uniqueReferrerCode],
@@ -1175,6 +1194,25 @@ export default function HomePage() {
         ["referrerLastName", "Referrer last name"],
         ["referrerEmail", "Referrer email"],
       );
+    }
+
+    if (requiresAccountant) {
+      requiredFields.push(
+        ["accountantName", "Accountant name"],
+        ["accountantEmail", "Accountant email"],
+        ["accountantPhone", "Accountant mobile number"],
+      );
+
+      if (formData.accountantEmail.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.accountantEmail.trim())) {
+        nextErrors.accountantEmail = "Enter a valid accountant email address.";
+      }
+
+      const mobile = formatPhoneNumber(formData.accountantPhoneCountryCode, formData.accountantPhone)
+        .replace(/\s/g, "")
+        .replace(/^\+610([478]\d{8})$/, "+61$1");
+      if (formData.accountantPhone && !/^\+[1-9]\d{7,14}$/.test(mobile)) {
+        nextErrors.accountantPhone = "Enter a valid accountant mobile number.";
+      }
     }
 
     if (isReferral) {
@@ -1402,6 +1440,11 @@ export default function HomePage() {
 
       const initialSubmissionResult = uploadResults[0];
 
+      const accountantNotification = initialSubmissionResult?.accountantNotification;
+      if (requiresAccountant && !accountantNotification?.success && !accountantNotification?.skipped) {
+        console.warn("The accountant confirmation could not be verified.", accountantNotification);
+      }
+
       const ghlTriggerResult = initialSubmissionResult?.ghlSubmissionTrigger;
 
       if (!ghlTriggerResult) {
@@ -1466,8 +1509,8 @@ export default function HomePage() {
     required = false,
     disabled = false,
   }: {
-    countryCodeName: "phoneCountryCode" | "referrerPhoneCountryCode";
-    phoneName: "phone" | "referrerPhone";
+    countryCodeName: "phoneCountryCode" | "referrerPhoneCountryCode" | "accountantPhoneCountryCode";
+    phoneName: "phone" | "referrerPhone" | "accountantPhone";
     label: string;
     placeholder: string;
     required?: boolean;
@@ -1481,13 +1524,14 @@ export default function HomePage() {
 
     return (
       <div data-field-error={fieldErrors[phoneName] ? "true" : undefined}>
-        <label className="mb-2 block text-sm font-bold text-slate-700">
+        <label htmlFor={phoneName} className="mb-2 block text-sm font-bold text-slate-700">
           {label}
         </label>
 
         <div className="grid grid-cols-[142px_minmax(0,1fr)] gap-2">
           <div>
             <select
+              aria-label={`${label} country code`}
               name={countryCodeName}
               value={formData[countryCodeName]}
               onChange={handleChange}
@@ -1507,6 +1551,7 @@ export default function HomePage() {
 
           <input
             type="tel"
+            id={phoneName}
             name={phoneName}
             value={formData[phoneName]}
             onChange={handleChange}
@@ -1882,6 +1927,46 @@ export default function HomePage() {
                   </div>
                 )}
               </div>
+            )}
+
+            {requiresAccountant && (
+              <section className={sectionClass}>
+                <h3 className="mb-4 text-lg font-black text-slate-900">
+                  Client’s Accountant Details
+                </h3>
+                <div className="grid gap-5 md:grid-cols-3">
+                  {([
+                    ["accountantName", "Accountant full name", "text", 200],
+                    ["accountantEmail", "Accountant email address", "email", 254],
+                  ] as const).map(([name, label, type, maxLength]) => (
+                    <div key={name} data-field-error={fieldErrors[name] ? "true" : undefined}>
+                      <label htmlFor={name} className="mb-2 block text-sm font-bold text-slate-700">
+                        {label}
+                      </label>
+                      <input
+                        id={name}
+                        name={name}
+                        type={type}
+                        value={formData[name]}
+                        onChange={handleChange}
+                        maxLength={maxLength}
+                        className={`${inputClass} ${fieldErrors[name] ? errorFieldClass : ""}`}
+                        required
+                      />
+                      {fieldErrors[name] && (
+                        <p className="mt-2 text-xs font-bold text-red-600">{fieldErrors[name]}</p>
+                      )}
+                    </div>
+                  ))}
+                  {renderPhoneField({
+                    countryCodeName: "accountantPhoneCountryCode",
+                    phoneName: "accountantPhone",
+                    label: "Accountant mobile number",
+                    placeholder: "Mobile number",
+                    required: true,
+                  })}
+                </div>
+              </section>
             )}
 
             <div className={sectionClass}>
