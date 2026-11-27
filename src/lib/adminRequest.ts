@@ -1,6 +1,6 @@
 /** Bounded retries for read-only admin requests, including response-body stalls. */
-export async function adminGet(url: string, options: { signal?: AbortSignal; timeoutMs?: number; attempts?: number } = {}) {
-  const { signal, timeoutMs = 12000, attempts = 3 } = options;
+export async function adminGet(url: string, options: { signal?: AbortSignal; timeoutMs?: number; attempts?: number; headers?: HeadersInit } = {}) {
+  const { signal, timeoutMs = 12000, attempts = 3, headers } = options;
   for (let attempt = 0; attempt < attempts; attempt++) {
     const controller = new AbortController();
     const abort = () => controller.abort();
@@ -9,7 +9,7 @@ export async function adminGet(url: string, options: { signal?: AbortSignal; tim
     const timer = setTimeout(abort, timeoutMs);
     let retryable = true;
     try {
-      const response = await fetch(url, { cache: 'no-store', signal: controller.signal });
+      const response = await fetch(url, { cache: 'no-store', signal: controller.signal, headers });
       retryable = response.status >= 500 || response.status === 408 || response.status === 429;
       const result = await response.json();
       if (retryable) throw new Error('The server is temporarily unavailable.');

@@ -300,6 +300,9 @@ type Client = {
   referrerId?: string;
   referralCode?: string;
   referrerProfession?: string;
+  accountantName?: string;
+  accountantEmail?: string;
+  accountantPhone?: string;
   uniqueReferrerCode?: string;
   brokerFirstName?: string;
   brokerMiddleName?: string;
@@ -556,7 +559,10 @@ export default function ClientDocumentSearch() {
         ? `${CLIENTS_API}?search=${encodeURIComponent(keyword.trim())}`
         : CLIENTS_API;
 
-      const { response, result } = await adminGet(url, { signal: controller.signal });
+      const { response, result } = await adminGet(url, {
+        signal: controller.signal,
+        headers: adminToken ? { Authorization: `Bearer ${adminToken}` } : undefined,
+      });
 
       if (!response.ok || !result.success) {
         throw new Error(result.message || "Failed to load clients.");
@@ -1019,6 +1025,9 @@ export default function ClientDocumentSearch() {
         "referrerProfession",
         "ReferrerProfession",
       ]) as string | undefined,
+      accountantName: pickValue(rawClient, ["accountantName"]) as string | undefined,
+      accountantEmail: pickValue(rawClient, ["accountantEmail"]) as string | undefined,
+      accountantPhone: pickValue(rawClient, ["accountantPhone"]) as string | undefined,
       uniqueReferrerCode: pickValue(rawClient, [
         "uniqueReferrerCode",
         "UniqueReferrerCode",
@@ -2419,6 +2428,31 @@ export default function ClientDocumentSearch() {
                               </div>
                             </div>
                           )}
+                          {sourceLabel === "Referral" &&
+                            /^liquidator\s*\/\s*insolvency practitioner$/i.test(
+                              client.referrerProfession?.trim() ?? "",
+                            ) && (
+                              <div className="mt-4 rounded-2xl border border-slate-200 bg-white p-4">
+                                <p className="mb-3 text-sm font-extrabold text-slate-900">
+                                  Client’s Accountant Details
+                                </p>
+                                {[
+                                  client.accountantName,
+                                  client.accountantEmail,
+                                  client.accountantPhone,
+                                ].some(hasDetailValue) ? (
+                                  <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+                                    <InfoBox label="Accountant full name" value={client.accountantName} />
+                                    <InfoBox label="Accountant email address" value={client.accountantEmail} />
+                                    <InfoBox label="Accountant mobile number" value={client.accountantPhone} />
+                                  </div>
+                                ) : (
+                                  <p className="text-sm text-slate-600">
+                                    No accountant details are available for this referral.
+                                  </p>
+                                )}
+                              </div>
+                            )}
                         </div>
 
                         <div className="border-b border-slate-100 bg-white p-4 sm:p-5">
