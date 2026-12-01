@@ -177,6 +177,7 @@ const borrowerOptions = ["Individual", "Company"];
 const directClientBorrowerOptions = ["Business", "Personal"];
 const referralBorrowerOptions = ["Business", "Personal", "Do not know"];
 const LIQUIDATOR_PROFESSION = "Liquidator/ Insolvency Practitioner";
+const programTypes = ["SBR Funding", "Liquidation Funding", "Liquidation Fee"];
 
 const referrerProfessionOptions = [
   LIQUIDATOR_PROFESSION,
@@ -309,6 +310,7 @@ const initialFormData = {
   dpnDetails: "",
   isClientCompliant: "",
   painPoint: "",
+  programType: "",
   heardAboutUs: "",
   sbrFundingAccountManager: "",
 
@@ -1026,6 +1028,9 @@ export default function HomePage() {
       formData.referrerEmail,
     );
     if (requiresAccountant && !existingUniqueId) {
+      if (formData.programType) {
+        azureFormData.append("programType", formData.programType);
+      }
       azureFormData.append("accountantName", formData.accountantName.trim());
       azureFormData.append("accountantEmail", formData.accountantEmail.trim());
       azureFormData.append("accountantPhone", formatPhoneNumber(
@@ -1591,11 +1596,12 @@ export default function HomePage() {
     required?: boolean;
   }) => (
     <div data-field-error={fieldErrors[name] ? "true" : undefined}>
-      <label className="mb-2 block text-sm font-semibold text-slate-700">
+      <label htmlFor={name} className="mb-2 block text-sm font-semibold text-slate-700">
         {label}
       </label>
 
       <select
+        id={name}
         name={name}
         value={formData[name] as string}
         onChange={handleChange}
@@ -2235,6 +2241,17 @@ export default function HomePage() {
               <h3 className="mb-4 text-lg font-black text-slate-900">
                 Scenario Details
               </h3>
+
+              {requiresAccountant && (
+                <div className="mb-5 grid gap-5 md:grid-cols-2">
+                  {renderSelectField({
+                    name: "programType",
+                    label: "Type of Program",
+                    options: programTypes,
+                    required: false,
+                  })}
+                </div>
+              )}
 
               <div className="grid gap-5 md:grid-cols-2">
                 {renderSelectField({

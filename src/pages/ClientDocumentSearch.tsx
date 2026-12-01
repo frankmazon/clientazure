@@ -303,6 +303,7 @@ type Client = {
   accountantName?: string;
   accountantEmail?: string;
   accountantPhone?: string;
+  programType?: string;
   uniqueReferrerCode?: string;
   brokerFirstName?: string;
   brokerMiddleName?: string;
@@ -1028,6 +1029,7 @@ export default function ClientDocumentSearch() {
       accountantName: pickValue(rawClient, ["accountantName"]) as string | undefined,
       accountantEmail: pickValue(rawClient, ["accountantEmail"]) as string | undefined,
       accountantPhone: pickValue(rawClient, ["accountantPhone"]) as string | undefined,
+      programType: pickValue(rawClient, ["programType"]) as string | undefined,
       uniqueReferrerCode: pickValue(rawClient, [
         "uniqueReferrerCode",
         "UniqueReferrerCode",
@@ -2459,6 +2461,7 @@ export default function ClientDocumentSearch() {
                           <p className={sectionTitleClass}>Scenario Details</p>
 
                           <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+                            <InfoBox label="Type of Program" value={client.programType} />
                             <InfoBox
                               label="Veda Issues"
                               value={client.vedaIssues}
