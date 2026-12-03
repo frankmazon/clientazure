@@ -2436,7 +2436,7 @@ export default function ClientDocumentSearch() {
                               client.referrerProfession?.trim() ?? "",
                             ) && (
                               <ClientAccountantDetails
-                                endpoint={`${CLIENTS_API}/${client.clientId || client.id}/accountant`}
+                                endpoint={`${API_BASE}/client-accountant-admin?clientId=${client.clientId || client.id}`}
                                 token={adminToken}
                                 accountant={{
                                   accountantName: client.accountantName || "",
