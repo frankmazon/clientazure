@@ -2112,6 +2112,7 @@ export default function ClientDashboard() {
     return (
       <ReferrerPortal
         account={loggedClient}
+        sessionToken={chatToken}
         showChangePassword={showChangePassword}
         mustChangePassword={mustChangePassword}
         currentPassword={currentPassword}

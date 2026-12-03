@@ -1204,7 +1204,6 @@ export default function HomePage() {
     if (requiresAccountant) {
       requiredFields.push(
         ["accountantName", "Accountant name"],
-        ["accountantEmail", "Accountant email"],
         ["accountantPhone", "Accountant mobile number"],
       );
 
@@ -1943,7 +1942,7 @@ export default function HomePage() {
                 <div className="grid gap-5 md:grid-cols-3">
                   {([
                     ["accountantName", "Accountant full name", "text", 200],
-                    ["accountantEmail", "Accountant email address", "email", 254],
+                    ["accountantEmail", "Accountant email address (optional)", "email", 254],
                   ] as const).map(([name, label, type, maxLength]) => (
                     <div key={name} data-field-error={fieldErrors[name] ? "true" : undefined}>
                       <label htmlFor={name} className="mb-2 block text-sm font-bold text-slate-700">
@@ -1957,7 +1956,7 @@ export default function HomePage() {
                         onChange={handleChange}
                         maxLength={maxLength}
                         className={`${inputClass} ${fieldErrors[name] ? errorFieldClass : ""}`}
-                        required
+                        required={name === "accountantName"}
                       />
                       {fieldErrors[name] && (
                         <p className="mt-2 text-xs font-bold text-red-600">{fieldErrors[name]}</p>

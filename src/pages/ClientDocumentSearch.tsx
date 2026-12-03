@@ -1,3 +1,4 @@
+import ClientAccountantDetails from "./ClientAccountantDetails";
 import { getRequiredDocumentValues, normalizeChecklistStatus } from "@/lib/documentChecklist";
 import { calculateLvr, formatCurrency, formatLvr } from "@/lib/loanValues";
 import { getOutstandingDocuments } from "@/lib/documentChecklist";
@@ -2434,26 +2435,20 @@ export default function ClientDocumentSearch() {
                             /^liquidator\s*\/\s*insolvency practitioner$/i.test(
                               client.referrerProfession?.trim() ?? "",
                             ) && (
-                              <div className="mt-4 rounded-2xl border border-slate-200 bg-white p-4">
-                                <p className="mb-3 text-sm font-extrabold text-slate-900">
-                                  Client’s Accountant Details
-                                </p>
-                                {[
-                                  client.accountantName,
-                                  client.accountantEmail,
-                                  client.accountantPhone,
-                                ].some(hasDetailValue) ? (
-                                  <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-                                    <InfoBox label="Accountant full name" value={client.accountantName} />
-                                    <InfoBox label="Accountant email address" value={client.accountantEmail} />
-                                    <InfoBox label="Accountant mobile number" value={client.accountantPhone} />
-                                  </div>
-                                ) : (
-                                  <p className="text-sm text-slate-600">
-                                    No accountant details are available for this referral.
-                                  </p>
+                              <ClientAccountantDetails
+                                endpoint={`${CLIENTS_API}/${client.clientId || client.id}/accountant`}
+                                token={adminToken}
+                                accountant={{
+                                  accountantName: client.accountantName || "",
+                                  accountantEmail: client.accountantEmail || "",
+                                  accountantPhone: client.accountantPhone || "",
+                                }}
+                                onSaved={(accountant) => setClients((records) =>
+                                  records.map((record) => record.uniqueId === client.uniqueId
+                                    ? { ...record, ...accountant }
+                                    : record),
                                 )}
-                              </div>
+                              />
                             )}
                         </div>
 

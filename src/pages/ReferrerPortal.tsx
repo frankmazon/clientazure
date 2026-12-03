@@ -57,6 +57,7 @@ export type ReferrerPortalAccount = {
 
 type ReferrerPortalProps = {
   account: ReferrerPortalAccount;
+  sessionToken?: string;
   showChangePassword: boolean;
   mustChangePassword: boolean;
   currentPassword: string;
@@ -213,6 +214,7 @@ const getRecordValue = (record: Record<string, unknown> | null, keys: string[]) 
 
 export default function ReferrerPortal({
   account,
+  sessionToken,
   showChangePassword,
   mustChangePassword,
   currentPassword,
@@ -230,6 +232,44 @@ export default function ReferrerPortal({
   const [referredClients, setReferredClients] = useState(
     account.referredClients || [],
   );
+  const [referralsLoaded, setReferralsLoaded] = useState(account.referredClients !== undefined);
+  const [referralError, setReferralError] = useState<"sign-in" | "retry" | null>(null);
+  const [referralAttempt, setReferralAttempt] = useState(0);
+
+  useEffect(() => {
+    if (referralsLoaded || mustChangePassword) return;
+    if (!sessionToken) {
+      setReferralError("sign-in");
+      return;
+    }
+
+    const controller = new AbortController();
+    setReferralError(null);
+    const loadReferrals = async () => {
+      try {
+        const response = await fetch(`${API_BASE}/referrer-clients`, {
+          headers: { Authorization: `Bearer ${sessionToken}` },
+          cache: "no-store",
+          signal: AbortSignal.any([controller.signal, AbortSignal.timeout(15000)]),
+        });
+        if (controller.signal.aborted) return;
+        if (response.status === 401 || response.status === 403) {
+          setReferralError("sign-in");
+          return;
+        }
+        if (!response.ok) throw new Error("Unable to load referrals.");
+        const result = await response.json();
+        if (!Array.isArray(result.referredClients)) throw new Error("Invalid referrals response.");
+        if (controller.signal.aborted) return;
+        setReferredClients(result.referredClients);
+        setReferralsLoaded(true);
+      } catch {
+        if (!controller.signal.aborted) setReferralError("retry");
+      }
+    };
+    void loadReferrals();
+    return () => controller.abort();
+  }, [mustChangePassword, referralAttempt, referralsLoaded, sessionToken]);
   const [selectedClientId, setSelectedClientId] = useState<number | null>(null);
   const [documentType, setDocumentType] = useState("");
   const [uploadFile, setUploadFile] = useState<File | null>(null);
@@ -261,8 +301,8 @@ export default function ReferrerPortal({
 
   const stats = [
     ["Referral Code", account.referralCode || "Not assigned", <FaIdBadge />],
-    ["Referred Clients", referredClients.length, <FaUserFriends />],
-    ["Uploaded Documents", totalDocuments, <FaFileAlt />],
+    ["Referred Clients", referralsLoaded ? referredClients.length : "—", <FaUserFriends />],
+    ["Uploaded Documents", referralsLoaded ? totalDocuments : "—", <FaFileAlt />],
   ];
   const selectedTransactionType = normalizeTransactionType(
     getRecordValue(selectedClientRecord, [
@@ -570,7 +610,28 @@ export default function ReferrerPortal({
               You can see client names and document progress, but client files remain private.
             </p>
 
-            {referredClients.length === 0 ? (
+            {!referralsLoaded ? (
+              <div className="mt-5 rounded-2xl bg-slate-50 px-5 py-8 text-center text-slate-600">
+                <p role="status">
+                  {mustChangePassword
+                    ? "Change your password to load your referred clients."
+                    : referralError === "sign-in"
+                      ? "Please sign in again to load your referred clients."
+                      : referralError === "retry"
+                        ? "Unable to load your referred clients."
+                        : "Loading your referred clients…"}
+                </p>
+                {!mustChangePassword && referralError && (
+                  <button
+                    type="button"
+                    onClick={referralError === "sign-in" ? onLogout : () => setReferralAttempt((attempt) => attempt + 1)}
+                    className="mt-3 font-bold text-teal-700 underline"
+                  >
+                    {referralError === "sign-in" ? "Return to sign in" : "Try again"}
+                  </button>
+                )}
+              </div>
+            ) : referredClients.length === 0 ? (
               <p className="mt-5 rounded-2xl bg-slate-50 px-5 py-8 text-center font-semibold text-slate-500">No clients have used this referral code yet.</p>
             ) : (
               <div className="mt-5 grid gap-4">
